@@ -27,6 +27,25 @@ pub struct EndianReader<'a> {
     pub byte_order: Endianess
 }
 
+pub struct EndianWriter {
+    data: Vec<u8>,
+    pub byte_order: Endianess
+}
+
+//
+// Implementations
+//
+
+pub fn align(value: usize, alignment: usize) -> usize {
+    let remainder = value % alignment;
+    
+    if remainder == 0 {
+        value
+    } else {
+        value + (alignment - remainder)
+    }
+}
+
 impl<'a> EndianReader<'a> {
     // This is how you do constructors apparently, you define a new function
     pub fn new(data: &'a [u8], byte_order: Endianess) -> Self {
@@ -135,5 +154,82 @@ impl<'a> EndianReader<'a> {
         // This is cool. We perform a conversion from a dynamic slice to our fixed size
         // array. And we use unwrap to unwrap our Result we get from there, pretty neat, ngl!
         slice.try_into().unwrap()
+    }
+}
+
+impl EndianWriter {
+    pub fn new(byte_order: Endianess) -> Self {
+        Self {
+            data: Vec::new(),
+            byte_order
+        }
+    }
+
+    pub fn pos(&self) -> usize {
+        self.data.len()
+    }
+
+    pub fn write_u8(&mut self, byte: u8) {
+        self.data.push(byte);
+    }
+
+    pub fn write_u16(&mut self, value: u16) {
+        let bytes = match self.byte_order {
+            Endianess::Big    => value.to_be_bytes(),
+            Endianess::Little => value.to_le_bytes(),
+        };
+        self.data.extend_from_slice(&bytes);
+    }
+
+    pub fn write_u24(&mut self, value: u32) {
+        let bytes = match self.byte_order {
+            Endianess::Big    => &value.to_be_bytes()[1..4], // drop top byte
+            Endianess::Little => &value.to_le_bytes()[0..3], // drop top byte
+        };
+        self.data.extend_from_slice(bytes);
+    }
+
+    pub fn write_u32(&mut self, value: u32) {
+        let bytes = match self.byte_order {
+            Endianess::Big    => value.to_be_bytes(),
+            Endianess::Little => value.to_le_bytes(),
+        };
+        self.data.extend_from_slice(&bytes);
+    }
+
+    pub fn write_f32(&mut self, value: f32) {
+        self.write_u32(value.to_bits());
+    }
+
+    pub fn write_bytes(&mut self, bytes: &[u8]) {
+        self.data.extend_from_slice(bytes);
+    }
+
+    /// Writes a null-terminated UTF-8 string
+    pub fn write_str(&mut self, s: &str) {
+        self.data.extend_from_slice(s.as_bytes());
+        self.data.push(0);
+    }
+
+    /// Pads with 0x00 bytes up to the next multiple of `alignment`
+    pub fn align(&mut self, alignment: usize) {
+        let rem = self.data.len() % alignment;
+        if rem != 0 {
+            self.data.resize(self.data.len() + (alignment - rem), 0);
+        }
+    }
+
+    /// Overwrites a `u32` at an earlier offset
+    pub fn patch_u32(&mut self, offset: usize, value: u32) {
+        let bytes = match self.byte_order {
+            Endianess::Big => value.to_be_bytes(),
+            Endianess::Little => value.to_le_bytes(),
+        };
+        self.data[offset..offset + 4].copy_from_slice(&bytes);
+    }
+
+    /// Consumes the writer and returns the owned byte buffer
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.data
     }
 }
