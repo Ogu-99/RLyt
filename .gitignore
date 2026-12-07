@@ -1,0 +1,15 @@
+# Rust / Cargo
+target/
+
+# IDE
+.idea/
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+
+# OS
+.DS_Store
+
+# Local scratchpad
+/crates/rlyt-core/examples/
