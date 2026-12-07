@@ -139,6 +139,7 @@ impl Arc {
 
         // 3. String table
         writer.write_bytes(&str_tbl);
+        writer.align(0x20);
 
         // 4. File data (32-byte aligned)
         for entry in &entries {
